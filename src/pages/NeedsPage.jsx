@@ -12,7 +12,7 @@ const NeedsPage = () => {
   const setNeed = useUserSelectStore((state) => state.setNeed);
   const userSelectClick = (needsName) => {
     setNeed(needsName);
-    // navigate("/needs");
+    navigate("/recommendation");
     console.log("선택된 니즈는:", needsName);
   };
   return (

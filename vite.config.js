@@ -16,4 +16,12 @@ export default defineConfig({
       { find: "@styles", replacement: path.resolve(__dirname, "src/styles") },
     ],
   },
+  server: {
+    proxy: {
+      "/v1": {
+        target: "https://openapi.naver.com",
+        changeOrigin: true,
+      },
+    },
+  },
 });
