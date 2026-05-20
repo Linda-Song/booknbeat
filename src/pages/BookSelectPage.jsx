@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { getBooknBeatRecommendation } from "../api/gemini";
+import { getAiRecommendation } from "../api/gemini";
 import { getNaverBookInfo } from "../api/naver";
 import { useUserSelectStore } from "../store/useUserSelectStore";
 
@@ -17,36 +17,68 @@ const BookSelectPage = () => {
     }
     setLoading(true);
 
-    
-    try {
-      // 1. Calling Gemini
-      const aiResult = await getBooknBeatRecommendation(mood, need, userInput);
-      // 2. Calling Naver 
-      const naverData = await getNaverBookInfo(aiResult.book.serachTitle);
-      if(naverData) {
+    let retryCount = 0;
+    const maxRetries = 3; // 최대 3번까지 뒤에서 몰래 재시도
+    let isSuccess = false;
 
+    // 성공하거나, 3번 다 실패할 때까지 반복 수행
+    while (retryCount < maxRetries && !isSuccess) {
+      try {
+        // 1. Calling Gemini
+        const aiResult = await getAiRecommendation(mood, need, userInput);
+        console.log("제미나이가 보내준 실제 데이터 구조:", aiResult);
+
+        // 2. Calling Naver (오타 변수명 serachTitle 유지)
+        const naverData = await getNaverBookInfo(aiResult.book.title);
+
+        if (naverData) {
+          // ✅ 진짜 책을 찾았을 때만 세팅하고 루프를 끝냅니다!
+          setRecommendation({
+            ...aiResult,
+            book: {
+              ...aiResult.book,
+              title: naverData.title.replace(/<[^>]*>?/gm, ""),
+              author: naverData.author,
+              image: naverData.image,
+            },
+          });
+          isSuccess = true;
+        } else {
+          // 🤫 네이버에 없음 (환각 발생): 사용자 몰래 카운트만 올리고 다시 루프를 돕니다.
+          console.warn(
+            `[환각 방지 시스템] 가짜 책 발견: ${aiResult.book.title}. 재시도 합니다.`,
+          );
+          retryCount++;
+        }
+      } catch (error) {
+        console.error("추천을 가져오는데 실패했어요:", error);
+        break; // 에러가 나면 루프 탈출
       }
-
-      setRecommendation({
-        ...aiResult.book,
-        book: {
-          title: naverData.title.replace(/<[^>]*>?/gm, ''),
-          author: naverData.author,
-          image: naverData.image,
-        },       
-      });
-    }else {
-      setRecommendation()
-    } 
-    
-    
-    catch (error) {
-      console.error("추천을 가져오는데 실패했어요:", error);
-    } finally {
-      setLoading(false);
     }
-  };
 
+    // 🚨 만약 3번 다 돌았는데도 AI가 계속 환각을 일으키면?
+    // 안전장치(Fallback)로 린다님이 지정한 언제나 위로가 되는 진짜 스테디셀러 하나를 강제로 매칭해 줍니다.
+    if (!isSuccess) {
+      setRecommendation({
+        comment:
+          "마음이 복잡할 때 언제 읽어도 따뜻한 위로가 되어주는 책과 음악을 준비했어요.",
+        book: {
+          title: "불편한 편의점",
+          author: "김호연",
+          image:
+            "https://shopping-phinf.pstatic.net/main_3244141/32441417522.20230919104033.jpg", // 예시 주소
+          description: "지친 하루를 달래주는 따뜻한 우리들의 이야기",
+        },
+        music: {
+          title: "한 페이지가 될 수 있게",
+          artist: "DAY6 (데이식스)",
+          description: "다시 힘차게 시작할 수 있는 에너지를 주는 곡입니다.",
+        },
+      });
+    }
+
+    setLoading(false); // 로딩 끝
+  };
   return (
     <div
       style={{

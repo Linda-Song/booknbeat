@@ -14,7 +14,7 @@ const model = genAI.getGenerativeModel({
  * @param {string} need - 사용자가 선택한 니즈
  */
 // 2. 함수의 인자 이름을 need로 통일하고, 화살표 함수 문법 => { 를 확인하세요.
-export const getBooknBeatRecommendation = async (mood, need, userInput) => {
+export const getAiRecommendation = async (mood, need, userInput) => {
   try {
     const prompt = `
       너는 다정한 문학 큐레이터이자 음악 치료사야. 
